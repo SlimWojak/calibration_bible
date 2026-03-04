@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!--
+   ______                            __
+  / ____/___  ____ ___  ____  __  __/ /____  _____
+ / /   / __ \/ __ `__ \/ __ \/ / / / __/ _ \/ ___/
+/ /___/ /_/ / / / / / / /_/ / /_/ / /_/  __/ /
+\____/\____/_/ /_/ /_/ .___/\__,_/\__/\___/_/
+                    /_/
+        Created with Perplexity Computer
+        https://www.perplexity.ai/computer
+-->
+<meta name="generator" content="Perplexity Computer">
+<meta name="author" content="Perplexity Computer">
+<meta property="og:see_also" content="https://www.perplexity.ai/computer">
+<link rel="author" href="https://www.perplexity.ai/computer">
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OB Staleness — Calibration Bible</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #0a0e17;
+    --surface:  #131722;
+    --surface2: #1e222d;
+    --border:   #2a2e39;
+    --text:     #d1d4dc;
+    --muted:    #787b86;
+    --teal:     #26a69a;
+    --red:      #ef5350;
+    --blue:     #2962ff;
+    --yellow:   #f7c548;
+    --purple:   #9c27b0;
+    --mono:     'IBM Plex Mono', monospace;
+  }
+
+  body {
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13px;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* HEADER */
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 20px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-shrink: 0;
+  }
+  .header-left { display: flex; flex-direction: column; gap: 1px; }
+  .header-title { font-size: 15px; font-weight: 600; color: var(--text); }
+  .header-subtitle { font-size: 11px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; }
+  .header-nav { margin-left: auto; display: flex; gap: 4px; align-items: center; }
+  .nav-link {
+    font-size: 11px; color: var(--muted); text-decoration: none;
+    padding: 4px 10px; border-radius: 4px; transition: background 0.15s, color 0.15s;
+  }
+  .nav-link:hover { background: var(--surface2); color: var(--text); }
+  .nav-link.active { background: var(--blue); color: #fff; }
+
+  /* TF TOGGLE */
+  .tf-group {
+    display: flex; gap: 2px; background: var(--bg);
+    border-radius: 6px; padding: 2px; border: 1px solid var(--border);
+  }
+  .tf-btn {
+    font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 500;
+    padding: 3px 10px; border: none; border-radius: 4px;
+    background: transparent; color: var(--muted); cursor: pointer; transition: all 0.15s;
+  }
+  .tf-btn:hover { color: var(--text); }
+  .tf-btn.active { background: var(--blue); color: #fff; }
+
+  /* MAIN */
+  .main { display: flex; flex: 1; overflow: hidden; }
+
+  /* SIDEBAR */
+  .sidebar {
+    width: 240px; flex-shrink: 0; background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow-y: auto;
+  }
+  .section { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+  .section-title {
+    font-size: 10px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px;
+  }
+
+  /* THRESH BUTTONS */
+  .thresh-group { display: flex; gap: 4px; flex-wrap: wrap; }
+  .thresh-btn {
+    font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 500;
+    padding: 5px 12px; border: 1px solid var(--border); border-radius: 5px;
+    background: var(--bg); color: var(--muted); cursor: pointer; transition: all 0.15s;
+  }
+  .thresh-btn:hover { color: var(--text); border-color: var(--muted); }
+  .thresh-btn.active { background: var(--yellow); color: #0a0e17; border-color: var(--yellow); font-weight: 700; }
+  .thresh-note { font-size: 10px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
+
+  /* SESSION LEGEND */
+  .ses-legend {
+    display: flex; gap: 8px; flex-wrap: wrap; padding: 3px 0;
+  }
+  .ses-tag {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 10px; color: var(--muted); font-family: var(--mono);
+  }
+  .ses-dot {
+    width: 8px; height: 8px; border-radius: 1px; flex-shrink: 0;
+  }
+
+  /* LEGEND */
+  .leg-item { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; font-size: 11px; }
+  .leg-item:last-child { margin-bottom: 0; }
+  .leg-swatch { width: 28px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+  .sw-bull-body { background: rgba(38,166,154,0.5); border: 1px solid #26a69a; }
+  .sw-bull-wick { background: rgba(38,166,154,0.15); border: 1px solid rgba(38,166,154,0.35); }
+  .sw-bear-body { background: rgba(239,83,80,0.5);  border: 1px solid #ef5350; }
+  .sw-bear-wick { background: rgba(239,83,80,0.15);  border: 1px solid rgba(239,83,80,0.35); }
+  .sw-stale     { background: rgba(120,123,134,0.18); border: 1px solid rgba(120,123,134,0.3); }
+
+  /* STAT CARDS */
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .stat-card {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 5px; padding: 8px 10px;
+  }
+  .stat-label { font-size: 9px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 3px; }
+  .stat-val { font-family: 'IBM Plex Mono', monospace; font-size: 16px; font-weight: 500; color: var(--text); }
+  .val-act { color: var(--teal); }
+  .val-sta { color: var(--muted); }
+  .val-bul { color: var(--teal); }
+  .val-bea { color: var(--red); }
+
+  .prog-wrap { background: var(--border); border-radius: 3px; height: 4px; margin-top: 10px; }
+  .prog-bar  { height: 4px; border-radius: 3px; background: var(--teal); transition: width 0.35s; }
+  .prog-labels {
+    font-size: 10px; color: var(--muted); margin-top: 4px;
+    display: flex; justify-content: space-between;
+  }
+
+  /* CALLOUT */
+  .callout {
+    background: rgba(247,197,72,0.05); border: 1px solid rgba(247,197,72,0.2);
+    border-radius: 6px; padding: 12px;
+  }
+  .callout-label {
+    font-size: 9px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.1em; color: var(--yellow); margin-bottom: 6px;
+  }
+  .callout-q { font-size: 12px; color: var(--text); line-height: 1.55; }
+
+  /* CHART AREA */
+  .chart-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .chart-container { flex: 1; position: relative; }
+  #chart { width: 100%; height: 100%; }
+  .loading {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(19,23,34,0.9); font-size: 13px; color: var(--muted); z-index: 100;
+  }
+
+  /* DAY TABS */
+  .day-tabs {
+    background: var(--surface); border-top: 1px solid var(--border);
+    display: flex; align-items: center; padding: 0 16px; height: 40px; gap: 4px; flex-shrink: 0;
+  }
+  .day-tab {
+    font-size: 12px; font-weight: 500; padding: 5px 14px;
+    border: 1px solid transparent; border-radius: 5px;
+    background: transparent; color: var(--muted); cursor: pointer; transition: all 0.15s;
+  }
+  .day-tab:hover { color: var(--text); background: var(--surface2); }
+  .day-tab.active { background: var(--surface2); color: var(--text); border-color: var(--border); }
+
+  /* SUMMARY TABLE */
+  .table-wrap {
+    background: var(--surface); border-top: 1px solid var(--border);
+    padding: 10px 20px; flex-shrink: 0; max-height: 180px; overflow-y: auto;
+  }
+  .table-title {
+    font-size: 10px; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 8px;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th {
+    text-align: left; color: var(--muted); font-weight: 500;
+    padding: 3px 8px; border-bottom: 1px solid var(--border);
+    font-family: 'IBM Plex Mono', monospace; font-size: 10px; white-space: nowrap;
+  }
+  td {
+    padding: 4px 8px; border-bottom: 1px solid rgba(42,46,57,0.35);
+    font-family: 'IBM Plex Mono', monospace; font-size: 11px;
+  }
+  tr:last-child td { border-bottom: none; }
+
+  /* FOOTER */
+  .footer {
+    background: var(--surface); border-top: 1px solid var(--border);
+    padding: 8px 20px; font-size: 11px; color: var(--muted);
+    display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;
+  }
+  .footer a { color: var(--muted); text-decoration: none; transition: color 0.15s; }
+  .footer a:hover { color: var(--text); }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-left">
+    <div class="header-title">OB Staleness</div>
+    <div class="header-subtitle" id="header-sub">EURUSD · Native 5m detection · All times NY (EST)</div>
+  </div>
+  <div class="tf-group">
+    <button class="tf-btn" data-tf="1m">1m</button>
+    <button class="tf-btn active" data-tf="5m">5m</button>
+    <button class="tf-btn" data-tf="15m">15m</button>
+  </div>
+  <nav class="header-nav">
+    <a href="index.html" class="nav-link">Index</a>
+    <a href="ny-windows.html" class="nav-link">NY Windows</a>
+    <span class="nav-link active">OB Staleness</span>
+  </nav>
+</header>
+
+<div class="main">
+  <aside class="sidebar">
+
+    <div class="section">
+      <div class="section-title">Staleness Threshold</div>
+      <div class="thresh-group" id="thresh-group">
+        <button class="thresh-btn" data-thresh="5">5</button>
+        <button class="thresh-btn" data-thresh="10">10</button>
+        <button class="thresh-btn active" data-thresh="15">15</button>
+        <button class="thresh-btn" data-thresh="20">20</button>
+        <button class="thresh-btn" data-thresh="30">30</button>
+      </div>
+      <div class="thresh-note">Bars after OB creation with no meaningful retest before OB is greyed out. Immediate retests (bars_since_ob=1) excluded.</div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Session Bands</div>
+      <div class="ses-legend">
+        <span class="ses-tag"><span class="ses-dot" style="background:rgba(156,39,176,0.6)"></span>Asia 19:00–00:00</span>
+        <span class="ses-tag"><span class="ses-dot" style="background:rgba(41,98,255,0.5)"></span>LOKZ 02:00–05:00</span>
+        <span class="ses-tag"><span class="ses-dot" style="background:rgba(247,197,72,0.5)"></span>NYOKZ 07:00–10:00</span>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Zone Legend</div>
+      <div class="leg-item">
+        <div class="leg-swatch sw-bull-body"></div>
+        <span style="color:var(--teal)">Bullish OB · body zone</span>
+      </div>
+      <div class="leg-item">
+        <div class="leg-swatch sw-bull-wick"></div>
+        <span style="color:var(--muted)">Bullish OB · wick zone</span>
+      </div>
+      <div class="leg-item">
+        <div class="leg-swatch sw-bear-body"></div>
+        <span style="color:var(--red)">Bearish OB · body zone</span>
+      </div>
+      <div class="leg-item">
+        <div class="leg-swatch sw-bear-wick"></div>
+        <span style="color:var(--muted)">Bearish OB · wick zone</span>
+      </div>
+      <div class="leg-item">
+        <div class="leg-swatch sw-stale"></div>
+        <span style="color:var(--muted)">Stale (no retest)</span>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Day Stats</div>
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-label">Total OBs</div>
+          <div class="stat-val" id="s-total">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Active</div>
+          <div class="stat-val val-act" id="s-active">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Stale</div>
+          <div class="stat-val val-sta" id="s-stale">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Avg Retest</div>
+          <div class="stat-val" id="s-avg">—</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;margin-top:6px">
+        <div class="stat-card" style="flex:1">
+          <div class="stat-label">Bullish</div>
+          <div class="stat-val val-bul" id="s-bull">—</div>
+        </div>
+        <div class="stat-card" style="flex:1">
+          <div class="stat-label">Bearish</div>
+          <div class="stat-val val-bea" id="s-bear">—</div>
+        </div>
+      </div>
+      <div class="prog-wrap">
+        <div class="prog-bar" id="prog" style="width:50%"></div>
+      </div>
+      <div class="prog-labels">
+        <span id="prog-a">Active: 50%</span>
+        <span id="prog-s">Stale: 50%</span>
+      </div>
+    </div>
+
+    <div class="section" style="flex:1">
+      <div class="callout">
+        <div class="callout-label">Calibration Question</div>
+        <div class="callout-q">At what age (in bars) would you stop watching this OB?</div>
+      </div>
+    </div>
+
+  </aside>
+
+  <div class="chart-area">
+    <div class="chart-container" id="chart-container">
+      <div id="chart"></div>
+      <div class="loading" id="loading">Loading…</div>
+    </div>
+
+    <div class="day-tabs">
+      <button class="day-tab" data-day="2024-01-08">Mon Jan 8</button>
+      <button class="day-tab active" data-day="2024-01-09">Tue Jan 9</button>
+      <button class="day-tab" data-day="2024-01-10">Wed Jan 10</button>
+      <button class="day-tab" data-day="2024-01-11">Thu Jan 11</button>
+      <button class="day-tab" data-day="2024-01-12">Fri Jan 12</button>
+    </div>
+
+    <div class="table-wrap">
+      <div class="table-title">5-Day OB Summary · <span id="thresh-label">threshold = 15 bars</span> · <span id="tf-label">Native 5m detection</span></div>
+      <table>
+        <thead>
+          <tr>
+            <th>Day</th>
+            <th>Total</th>
+            <th style="color:var(--teal)">Bull</th>
+            <th style="color:var(--red)">Bear</th>
+            <th style="color:var(--teal)">Active</th>
+            <th style="color:var(--muted)">Stale</th>
+            <th style="color:var(--yellow)">Avg Retest</th>
+          </tr>
+        </thead>
+        <tbody id="sum-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<footer class="footer">
+  <span>EURUSD · ICT Order Block Staleness · Jan 8–12 2024 · All times NY (EST, UTC-5)</span>
+  <a href="https://www.perplexity.ai/computer" target="_blank" rel="noopener noreferrer">Created with Perplexity Computer</a>
+</footer>
+
+<script>
+// ═════════════════════════════════════════════════════════════
+// Session Boundary Primitive — draws vertical colored bands
+// ═════════════════════════════════════════════════════════════
+class SessionBandsRenderer {
+  constructor() { this._bands = []; }
+  setBands(bands) { this._bands = bands; }
+  draw(target) {
+    if (!this._bands.length) return;
+    target.useMediaCoordinateSpace(scope => {
+      const ctx = scope.context;
+      const H = scope.mediaSize.height;
+      for (const b of this._bands) {
+        if (b.x1 == null && b.x2 == null) continue;
+        const xL = b.x1 != null ? b.x1 : 0;
+        const xR = b.x2 != null ? b.x2 : scope.mediaSize.width;
+        if (xR - xL < 0.5) continue;
+        ctx.save();
+        ctx.fillStyle = b.color;
+        ctx.fillRect(xL, 0, xR - xL, H);
+        // Left border line
+        ctx.strokeStyle = b.border;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(xL, 0); ctx.lineTo(xL, H);
+        ctx.stroke();
+        ctx.restore();
+      }
+    });
+  }
+  drawBackground(target) {}
+}
+
+class SessionBandsPaneView {
+  constructor() { this._renderer = new SessionBandsRenderer(); }
+  renderer() { return this._renderer; }
+  zOrder() { return 'bottom'; }
+}
+
+class SessionBandsPrimitive {
+  constructor() {
+    this._rawBands = [];
+    this._paneView = new SessionBandsPaneView();
+    this._chart = null;
+    this._series = null;
+    this._requestUpdate = null;
+  }
+  attached({ chart, series, requestUpdate }) {
+    this._chart = chart; this._series = series; this._requestUpdate = requestUpdate;
+  }
+  detached() { this._chart = this._series = this._requestUpdate = null; }
+  updateAllViews() {
+    if (!this._chart) return;
+    const ts = this._chart.timeScale();
+    const computed = [];
+    for (const b of this._rawBands) {
+      try {
+        const x1 = ts.timeToCoordinate(b.startTS);
+        const x2 = ts.timeToCoordinate(b.endTS);
+        if (x1 == null && x2 == null) continue;
+        computed.push({ x1, x2, color: b.color, border: b.border });
+      } catch(_) {}
+    }
+    this._paneView._renderer.setBands(computed);
+  }
+  paneViews() { return [this._paneView]; }
+  setBands(rawBands) {
+    this._rawBands = rawBands;
+    if (this._requestUpdate) this._requestUpdate();
+  }
+  injectRefs(chart, series) {
+    if (!this._chart) this._chart = chart;
+    if (!this._series) this._series = series;
+  }
+}
+
+// ── CONFIG ────────────────────────────────────────────────────────────────────
+const DAYS = [
+  { date: '2024-01-08', short: 'Jan 8'  },
+  { date: '2024-01-09', short: 'Jan 9'  },
+  { date: '2024-01-10', short: 'Jan 10' },
+  { date: '2024-01-11', short: 'Jan 11' },
+  { date: '2024-01-12', short: 'Jan 12' },
+];
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let currentDay    = '2024-01-09';
+let currentTF     = '5m';
+let currentThresh = 15;
+let chart         = null;
+let cSeries       = null;
+let obData        = null;
+let sessionData   = null;
+let candleCache   = {};
+let obOverlays    = [];
+let sessionPrimitive = null;
+
+// ── UTILS ─────────────────────────────────────────────────────────────────────
+function toTS(s) {
+  if (!s) return null;
+  // NY time string like "2024-01-09T08:15:00"
+  // Treat as-is (pretend UTC) so chart x-axis shows NY time
+  const clean = s.includes('T') ? s : s.replace(' ', 'T');
+  const noZ = clean.endsWith('Z') ? clean.slice(0, -1) : clean;
+  return Math.floor(new Date(noZ + 'Z').getTime() / 1000);
+}
+
+function tfSecs(tf) {
+  return tf === '1m' ? 60 : tf === '5m' ? 300 : 900;
+}
+
+// Is this OB active (has meaningful retest within threshold)?
+// Meaningful retest: bars_since_ob > 1 (exclude immediate b=1 displacement retest)
+function isObActive(ob, thresh) {
+  if (!ob.retests || ob.retests.length === 0) return false;
+  return ob.retests.some(r => r.bars_since_ob > 1 && r.bars_since_ob <= thresh);
+}
+
+// First meaningful retest bar count
+function firstMeaningfulRetest(ob) {
+  if (!ob.retests) return null;
+  const mr = ob.retests.find(r => r.bars_since_ob > 1);
+  return mr ? mr.bars_since_ob : null;
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+async function init() {
+  // Load session boundaries (once)
+  try {
+    const sr = await fetch('session_boundaries.json');
+    sessionData = await sr.json();
+  } catch(e) { console.error('session_boundaries.json load failed', e); }
+
+  // Load OB data for default TF
+  await loadOBData();
+
+  // Build threshold buttons from data
+  rebuildThreshButtons();
+
+  const container = document.getElementById('chart-container');
+
+  chart = LightweightCharts.createChart(document.getElementById('chart'), {
+    layout: {
+      background: { type: 'solid', color: '#131722' },
+      textColor: '#787b86',
+      fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
+      fontSize: 11,
+    },
+    grid: {
+      vertLines: { color: '#1e222d' },
+      horzLines: { color: '#1e222d' },
+    },
+    rightPriceScale: { borderColor: '#2a2e39' },
+    timeScale: {
+      borderColor: '#2a2e39',
+      timeVisible: true,
+      secondsVisible: false,
+    },
+    crosshair: {
+      mode: LightweightCharts.CrosshairMode.Normal,
+      vertLine: { color: '#2a2e39', labelBackgroundColor: '#1e222d' },
+      horzLine: { color: '#2a2e39', labelBackgroundColor: '#1e222d' },
+    },
+    width:  container.offsetWidth,
+    height: container.offsetHeight || 520,
+  });
+
+  cSeries = chart.addCandlestickSeries({
+    upColor:        '#26a69a', downColor:        '#ef5350',
+    borderUpColor:  '#26a69a', borderDownColor:  '#ef5350',
+    wickUpColor:    '#26a69a', wickDownColor:    '#ef5350',
+  });
+
+  // Attach session bands primitive
+  sessionPrimitive = new SessionBandsPrimitive();
+  cSeries.attachPrimitive(sessionPrimitive);
+
+  new ResizeObserver(() => {
+    chart.resize(container.offsetWidth, container.offsetHeight);
+  }).observe(container);
+
+  // Wire controls
+  document.querySelectorAll('.day-tab').forEach(btn => btn.addEventListener('click', () => {
+    document.querySelectorAll('.day-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentDay = btn.dataset.day;
+    redraw();
+    buildSummary();
+  }));
+  document.querySelectorAll('.tf-btn').forEach(btn => btn.addEventListener('click', async () => {
+    document.querySelectorAll('.tf-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentTF = btn.dataset.tf;
+    document.getElementById('header-sub').textContent = `EURUSD · Native ${currentTF} detection · All times NY (EST)`;
+    document.getElementById('tf-label').textContent = `Native ${currentTF} detection`;
+    // Reload detection data for new TF
+    await loadOBData();
+    rebuildThreshButtons();
+    redraw();
+    buildSummary();
+  }));
+
+  wireThreshButtons();
+
+  await redraw();
+  buildSummary();
+}
+
+// ── LOAD OB DATA PER TF ──────────────────────────────────────────────────────
+async function loadOBData() {
+  try {
+    const r = await fetch(`ob_data_${currentTF}.json`);
+    obData = await r.json();
+  } catch(e) { console.error(`ob_data_${currentTF}.json failed`, e); obData = null; }
+}
+
+// ── REBUILD THRESHOLD BUTTONS ─────────────────────────────────────────────────
+function rebuildThreshButtons() {
+  const thresholds = (obData && obData.staleness_bars) ? obData.staleness_bars : [5, 10, 15, 20, 30];
+  const group = document.getElementById('thresh-group');
+
+  // Pick middle threshold as default
+  const midIdx = Math.floor(thresholds.length / 2);
+  currentThresh = thresholds[midIdx];
+
+  group.innerHTML = thresholds.map(t =>
+    `<button class="thresh-btn${t === currentThresh ? ' active' : ''}" data-thresh="${t}">${t}</button>`
+  ).join('');
+
+  document.getElementById('thresh-label').textContent = `threshold = ${currentThresh} bars`;
+  wireThreshButtons();
+}
+
+function wireThreshButtons() {
+  document.querySelectorAll('.thresh-btn').forEach(btn => btn.addEventListener('click', () => {
+    document.querySelectorAll('.thresh-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentThresh = parseInt(btn.dataset.thresh);
+    document.getElementById('thresh-label').textContent = `threshold = ${currentThresh} bars`;
+    renderOBs();
+    updateStats();
+    buildSummary();
+  }));
+}
+
+// ── REDRAW ────────────────────────────────────────────────────────────────────
+async function redraw() {
+  document.getElementById('loading').style.display = 'flex';
+
+  if (!candleCache[currentDay]) {
+    try {
+      const r = await fetch(`candles_${currentDay}.json`);
+      candleCache[currentDay] = await r.json();
+    } catch(e) {
+      console.error('Candle load failed:', e);
+      document.getElementById('loading').style.display = 'none';
+      return;
+    }
+  }
+
+  const raw = candleCache[currentDay][currentTF] || [];
+  const seen = new Set();
+  const candles = raw
+    .map(c => ({ time: toTS(c.time), open: c.open, high: c.high, low: c.low, close: c.close }))
+    .sort((a,b) => a.time - b.time)
+    .filter(c => { if (seen.has(c.time)) return false; seen.add(c.time); return true; });
+
+  cSeries.setData(candles);
+
+  // Draw session boundary bands
+  renderSessionBands();
+
+  renderOBs();
+  updateStats();
+
+  document.getElementById('loading').style.display = 'none';
+}
+
+// ── SESSION BOUNDARY BANDS ────────────────────────────────────────────────────
+function renderSessionBands() {
+  if (!sessionData || !sessionPrimitive) return;
+
+  const dayBands = sessionData.filter(s => s.forex_day === currentDay);
+  const rawBands = dayBands.map(s => ({
+    startTS: toTS(s.start_time),
+    endTS:   toTS(s.end_time),
+    color:   s.color,
+    border:  s.border,
+  }));
+
+  sessionPrimitive.setBands(rawBands);
+}
+
+// ── CLEAR OB OVERLAYS ─────────────────────────────────────────────────────────
+function clearOBs() {
+  for (const s of obOverlays) { try { chart.removeSeries(s); } catch(e) {} }
+  obOverlays = [];
+}
+
+// ── RENDER OB ZONES ───────────────────────────────────────────────────────────
+function renderOBs() {
+  if (!obData || !candleCache[currentDay]) return;
+
+  clearOBs();
+
+  const secs = tfSecs(currentTF);
+  const rawCandles = candleCache[currentDay][currentTF] || [];
+  const candleTimes = rawCandles.map(c => toTS(c.time)).sort((a,b) => a-b);
+
+  if (candleTimes.length === 0) return;
+
+  const endOfDay = candleTimes[candleTimes.length - 1] + secs;
+
+  function nearestCandleTime(ts) {
+    if (candleTimes.length === 0) return ts;
+    let best = candleTimes[0], minDiff = Math.abs(candleTimes[0] - ts);
+    for (const ct of candleTimes) {
+      const d = Math.abs(ct - ts);
+      if (d < minDiff) { minDiff = d; best = ct; }
+    }
+    return best;
+  }
+
+  // Get OBs for this day — field is forex_day
+  const dayOBs = (obData.order_blocks || []).filter(ob => ob.forex_day === currentDay);
+
+  const lineDataSets = {
+    'bull-body-top': [],    'bull-body-bot': [],
+    'bull-wick-top': [],    'bull-wick-bot': [],
+    'bear-body-top': [],    'bear-body-bot': [],
+    'bear-wick-top': [],    'bear-wick-bot': [],
+    'stale-top':     [],    'stale-bot':     [],
+  };
+
+  const COLORS = {
+    'bull-body-top': 'rgba(38,166,154,0.65)',  'bull-body-bot': 'rgba(38,166,154,0.65)',
+    'bull-wick-top': 'rgba(38,166,154,0.3)',   'bull-wick-bot': 'rgba(38,166,154,0.3)',
+    'bear-body-top': 'rgba(239,83,80,0.65)',   'bear-body-bot': 'rgba(239,83,80,0.65)',
+    'bear-wick-top': 'rgba(239,83,80,0.3)',    'bear-wick-bot': 'rgba(239,83,80,0.3)',
+    'stale-top':     'rgba(120,123,134,0.25)', 'stale-bot':     'rgba(120,123,134,0.25)',
+  };
+
+  const rtMarkers = [];
+
+  for (const ob of dayOBs) {
+    const active   = isObActive(ob, currentThresh);
+    const isBull   = ob.direction === 'bullish';
+    const obStartTS = toTS(ob.ob_time);
+    const startT    = nearestCandleTime(obStartTS);
+
+    // Zone extent: from OB creation to end of day
+    const bodyTop = ob.zone_body.top;
+    const bodyBot = ob.zone_body.bottom;
+    const wickTop = ob.zone_wick.top;
+    const wickBot = ob.zone_wick.bottom;
+
+    function addZonePoints(key, priceTop, priceBot) {
+      lineDataSets[key + '-top'].push({ time: startT, value: priceTop });
+      lineDataSets[key + '-bot'].push({ time: startT, value: priceBot });
+      const endT = nearestCandleTime(endOfDay - secs);
+      if (endT !== startT) {
+        lineDataSets[key + '-top'].push({ time: endT, value: priceTop });
+        lineDataSets[key + '-bot'].push({ time: endT, value: priceBot });
+      }
+    }
+
+    if (active) {
+      if (isBull) {
+        addZonePoints('bull-body', bodyTop, bodyBot);
+        if (wickTop > bodyTop || wickBot < bodyBot) {
+          addZonePoints('bull-wick', wickTop, wickBot);
+        }
+      } else {
+        addZonePoints('bear-body', bodyTop, bodyBot);
+        if (wickTop > bodyTop || wickBot < bodyBot) {
+          addZonePoints('bear-wick', wickTop, wickBot);
+        }
+      }
+
+      // Add first meaningful retest marker
+      const frt = firstMeaningfulRetest(ob);
+      if (frt !== null && frt <= currentThresh) {
+        const rtTS = obStartTS + frt * tfSecs(currentTF);
+        const rtT  = nearestCandleTime(rtTS);
+        rtMarkers.push({
+          time:     rtT,
+          position: isBull ? 'belowBar' : 'aboveBar',
+          color:    isBull ? '#26a69a' : '#ef5350',
+          shape:    'circle',
+          text:     `RT@${frt}b`,
+          size:     0,
+        });
+      }
+    } else {
+      // Stale: just body zone in grey
+      lineDataSets['stale-top'].push({ time: startT, value: bodyTop });
+      lineDataSets['stale-bot'].push({ time: startT, value: bodyBot });
+    }
+  }
+
+  // Create line series for each group
+  function dedup(arr) {
+    const seen = new Set();
+    return arr
+      .sort((a,b) => a.time - b.time)
+      .filter(d => { const k = d.time + '_' + d.value; if (seen.has(k)) return false; seen.add(k); return true; });
+  }
+
+  const seriesConfigs = [
+    { keys: ['bull-body-top', 'bull-body-bot'], color: COLORS['bull-body-top'], style: 0, width: 1 },
+    { keys: ['bull-wick-top', 'bull-wick-bot'], color: COLORS['bull-wick-top'], style: 2, width: 1 },
+    { keys: ['bear-body-top', 'bear-body-bot'], color: COLORS['bear-body-top'], style: 0, width: 1 },
+    { keys: ['bear-wick-top', 'bear-wick-bot'], color: COLORS['bear-wick-top'], style: 2, width: 1 },
+    { keys: ['stale-top', 'stale-bot'],         color: COLORS['stale-top'],     style: 2, width: 1 },
+  ];
+
+  for (const cfg of seriesConfigs) {
+    const allData = dedup([...lineDataSets[cfg.keys[0]], ...lineDataSets[cfg.keys[1]]]);
+    if (allData.length === 0) continue;
+    try {
+      const s = chart.addLineSeries({
+        color:                   cfg.color,
+        lineWidth:               cfg.width,
+        lineStyle:               cfg.style,
+        priceLineVisible:        false,
+        lastValueVisible:        false,
+        crosshairMarkerVisible:  false,
+        autoscaleInfoProvider:   () => null,
+      });
+      s.setData(allData);
+      obOverlays.push(s);
+    } catch(e) { console.warn('Series add failed:', e); }
+  }
+
+  // Set retest markers
+  const seen2 = new Set();
+  const dedupedMarkers = rtMarkers
+    .sort((a,b) => a.time - b.time)
+    .filter(m => { const k = `${m.time}_${m.position}`; if (seen2.has(k)) return false; seen2.add(k); return true; });
+
+  try { cSeries.setMarkers(dedupedMarkers); } catch(e) {}
+}
+
+// ── UPDATE STATS ──────────────────────────────────────────────────────────────
+function updateStats() {
+  if (!obData) return;
+  const day = currentDay;
+  const dayOBs = (obData.order_blocks || []).filter(ob => ob.forex_day === day);
+  const total  = dayOBs.length;
+  const active = dayOBs.filter(ob => isObActive(ob, currentThresh)).length;
+  const stale  = total - active;
+  const bull   = dayOBs.filter(ob => ob.direction === 'bullish').length;
+  const bear   = dayOBs.filter(ob => ob.direction === 'bearish').length;
+
+  const retests = dayOBs.map(ob => firstMeaningfulRetest(ob)).filter(b => b !== null);
+  const avg = retests.length > 0
+    ? (retests.reduce((a,b) => a+b, 0) / retests.length).toFixed(1) + 'b'
+    : '—';
+
+  const pct = total > 0 ? Math.round(active / total * 100) : 0;
+
+  document.getElementById('s-total').textContent  = total;
+  document.getElementById('s-active').textContent = active;
+  document.getElementById('s-stale').textContent  = stale;
+  document.getElementById('s-avg').textContent    = avg;
+  document.getElementById('s-bull').textContent   = bull;
+  document.getElementById('s-bear').textContent   = bear;
+  document.getElementById('prog').style.width     = pct + '%';
+  document.getElementById('prog-a').textContent   = `Active: ${pct}%`;
+  document.getElementById('prog-s').textContent   = `Stale: ${100 - pct}%`;
+}
+
+// ── SUMMARY TABLE ─────────────────────────────────────────────────────────────
+function buildSummary() {
+  if (!obData) { setTimeout(buildSummary, 300); return; }
+
+  const tbody = document.getElementById('sum-tbody');
+  tbody.innerHTML = '';
+
+  for (const d of DAYS) {
+    const dayOBs = (obData.order_blocks || []).filter(ob => ob.forex_day === d.date);
+    const total  = dayOBs.length;
+    const active = dayOBs.filter(ob => isObActive(ob, currentThresh)).length;
+    const stale  = total - active;
+    const bull   = dayOBs.filter(ob => ob.direction === 'bullish').length;
+    const bear   = dayOBs.filter(ob => ob.direction === 'bearish').length;
+
+    const retests = dayOBs.map(ob => firstMeaningfulRetest(ob)).filter(b => b !== null);
+    const avg = retests.length > 0
+      ? (retests.reduce((a,b) => a+b, 0) / retests.length).toFixed(1) + 'b'
+      : '—';
+
+    const isActive = d.date === currentDay;
+
+    tbody.innerHTML += `
+      <tr style="${isActive ? 'background:rgba(41,98,255,0.05)' : ''}">
+        <td style="color:var(--muted)">${d.short}</td>
+        <td>${total}</td>
+        <td style="color:var(--teal)">${bull}</td>
+        <td style="color:var(--red)">${bear}</td>
+        <td style="color:var(--teal)">${active}</td>
+        <td style="color:var(--muted)">${stale}</td>
+        <td style="color:var(--yellow)">${avg}</td>
+      </tr>
+    `;
+  }
+}
+
+// ── BOOT ─────────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
